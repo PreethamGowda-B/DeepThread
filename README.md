@@ -1,5 +1,7 @@
 # DeepThread — Multi-Agent Research System with Debate-Focused Hybrid RAG
 
+**Live App:** [multithreadai.vercel.app](https://multithreadai.vercel.app) · **Backend API:** [deepthread.onrender.com/docs](https://deepthread.onrender.com/docs)
+
 **DeepThread** is a full-stack autonomous research platform that decomposes complex questions into parallel specialist investigations, indexes findings into a **Hybrid RAG** store (Qdrant semantic vectors + BM25 lexical search fused via Reciprocal Rank Fusion), runs a **multi-round adversarial debate** to challenge unsupported claims, and streams live execution progress to an interactive Next.js + Three.js control room.
 
 ---
