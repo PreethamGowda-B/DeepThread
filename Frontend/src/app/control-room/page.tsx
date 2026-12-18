@@ -39,7 +39,7 @@ export default function ControlRoomPage() {
   if (!activeRun) {
     return (
       <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 shadow-card max-w-lg mx-auto my-12">
-        <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-4 border border-blue-100">
+        <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4 border border-indigo-100">
           <Activity className="w-6 h-6" />
         </div>
         <h3 className="text-sm font-bold text-slate-900">No Active Research Run Selected</h3>
@@ -48,7 +48,7 @@ export default function ControlRoomPage() {
         </p>
         <Link
           href="/new"
-          className="mt-5 inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-colors shadow-xs"
+          className="mt-5 inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-semibold rounded-xl transition-all shadow-sm"
         >
           Initialize New Investigation
         </Link>
@@ -73,7 +73,7 @@ export default function ControlRoomPage() {
         <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-100">
           <div className="space-y-1.5 max-w-3xl">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold border border-blue-200/70">
+              <span className="font-mono text-xs px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold border border-indigo-200/70">
                 {activeRun.id}
               </span>
               <span

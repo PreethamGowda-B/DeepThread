@@ -1,9 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useResearch } from '@/context/ResearchContext';
+import { apiClient, BackendHealth } from '@/services/api';
 import {
   LayoutDashboard,
   PlusCircle,
@@ -31,66 +32,78 @@ export const NAV_ITEMS = [
 export const SidebarNavigation: React.FC = () => {
   const pathname = usePathname();
   const { runs, activeRunId, setActiveRunId, activeRun } = useResearch();
+  const [health, setHealth] = useState<BackendHealth | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    apiClient.checkHealth().then((res) => {
+      if (mounted) setHealth(res);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
-    <div className="w-64 h-full flex flex-col bg-white border-r border-slate-200/90 overflow-hidden select-none">
+    <div className="w-[272px] h-full flex flex-col bg-slate-950 text-slate-200 border-r border-white/10 overflow-hidden select-none">
       {/* Brand Header */}
-      <div className="p-5 border-b border-slate-100 flex items-center justify-between shrink-0">
-        <Link href="/" prefetch={true} className="flex items-center gap-2.5 group">
-          <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold shadow-xs group-hover:bg-blue-700 transition-colors">
-            <Layers className="w-4 h-4" />
+      <div className="px-5 py-5 border-b border-white/10 flex items-center justify-between shrink-0">
+        <Link href="/" prefetch={true} className="flex items-center gap-3 group">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold shadow-lg shadow-blue-600/25 group-hover:scale-105 transition-transform">
+            <Layers className="w-4.5 h-4.5" />
           </div>
           <div>
-            <div className="font-bold text-slate-900 text-sm tracking-tight flex items-center gap-1.5">
+            <div className="font-bold text-white text-sm tracking-tight flex items-center gap-2">
               DeepThread
-              <span className="text-[10px] font-mono uppercase px-1.5 py-0.2 bg-blue-50 text-blue-700 border border-blue-200/60 rounded font-bold">
-                Platform
+              <span className="text-[9.5px] font-mono uppercase px-1.5 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 rounded-md font-semibold">
+                AI
               </span>
             </div>
-            <div className="text-[10.5px] text-slate-400 font-mono">Multi-Agent Research</div>
+            <div className="text-[11px] text-slate-400 font-mono">Multi-Agent Studio</div>
           </div>
         </Link>
       </div>
 
       {/* Active Run Selector */}
-      <div className="p-4 border-b border-slate-100 bg-slate-50/40 shrink-0">
-        <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider font-semibold text-slate-400 mb-1.5">
+      <div className="p-4 border-b border-white/10 bg-white/[0.02] shrink-0">
+        <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider font-semibold text-slate-400 mb-2">
           <span>Active Investigation</span>
-          <span className="text-slate-400">{runs.length} Runs</span>
+          <span className="px-1.5 py-0.5 rounded bg-white/5 text-slate-300">{runs.length} Runs</span>
         </div>
         <select
           value={activeRunId}
           onChange={(e) => setActiveRunId(e.target.value)}
           aria-label="Select active research run"
-          className="w-full text-xs font-mono bg-white border border-slate-200 rounded-lg py-1.5 px-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer font-medium"
+          className="w-full text-xs font-mono bg-slate-900 border border-white/15 rounded-xl py-2 px-3 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-400 transition-all cursor-pointer font-medium"
         >
+          {runs.length === 0 && <option value="">No active runs yet</option>}
           {runs.map((run) => (
-            <option key={run.id} value={run.id}>
-              {run.id} &bull; {run.question.slice(0, 26)}...
+            <option key={run.id} value={run.id} className="bg-slate-900 text-slate-100">
+              {run.id} &bull; {run.question.slice(0, 24)}...
             </option>
           ))}
         </select>
 
         {activeRun && (
-          <div className="mt-2 text-[11px] text-slate-600 flex items-center justify-between">
-            <span className="capitalize flex items-center gap-1.5">
+          <div className="mt-2.5 text-[11px] text-slate-400 flex items-center justify-between">
+            <span className="capitalize flex items-center gap-2 text-slate-300">
               <span
                 className={`w-2 h-2 rounded-full ${
                   activeRun.status === 'completed'
-                    ? 'bg-emerald-500'
+                    ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]'
                     : activeRun.status === 'in_progress'
-                    ? 'bg-blue-500 animate-pulse'
-                    : 'bg-amber-500'
+                    ? 'bg-blue-400 animate-pulse'
+                    : 'bg-amber-400'
                 }`}
               />
-              {activeRun.currentStage.replace('_', ' ')}
+              {activeRun.currentStage.replace(/_/g, ' ')}
             </span>
-            <span className="font-mono text-slate-400 font-bold">{activeRun.progressPercent}%</span>
+            <span className="font-mono text-slate-300 font-semibold">{activeRun.progressPercent}%</span>
           </div>
         )}
       </div>
 
-      {/* Primary Navigation Links (scrollable independently if viewport is short) */}
+      {/* Primary Navigation Links */}
       <nav className="p-3 flex-1 space-y-1 overflow-y-auto" aria-label="Main Navigation">
         {NAV_ITEMS.map((item) => {
           const isActive = pathname === item.href;
@@ -103,31 +116,45 @@ export const SidebarNavigation: React.FC = () => {
               prefetch={true}
               className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all group ${
                 isActive
-                  ? 'bg-blue-50/70 text-blue-700 font-bold border border-blue-200/60 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent'
+                  ? 'bg-gradient-to-r from-blue-600/20 to-indigo-600/20 text-white font-semibold border border-indigo-400/30 shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-white/[0.05] border border-transparent'
               }`}
             >
               <div className="flex items-center gap-3">
                 <Icon
                   className={`w-4 h-4 transition-colors ${
-                    isActive ? 'text-blue-600' : 'text-slate-400 group-hover:text-slate-600'
+                    isActive ? 'text-indigo-400' : 'text-slate-500 group-hover:text-slate-300'
                   }`}
                 />
                 <span>{item.label}</span>
               </div>
-              {isActive && <ChevronRight className="w-3.5 h-3.5 text-blue-500" />}
+              {isActive && <ChevronRight className="w-3.5 h-3.5 text-indigo-400" />}
             </Link>
           );
         })}
       </nav>
 
-      {/* Pipeline Architecture Indicator Footer */}
-      <div className="p-4 border-t border-slate-100 bg-slate-50/30 text-[11px] text-slate-500 space-y-1 shrink-0">
-        <div className="text-[10px] font-mono uppercase text-slate-400 font-bold tracking-wider">
-          Architecture Protocol
+      {/* Live Backend Status & Architecture Footer */}
+      <div className="p-4 border-t border-white/10 bg-white/[0.02] text-[11px] text-slate-400 space-y-2.5 shrink-0">
+        <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-white/10">
+          <span className="flex items-center gap-2 font-mono text-[10.5px]">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                health?.status === 'ok'
+                  ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]'
+                  : 'bg-amber-400 animate-pulse'
+              }`}
+            />
+            {health?.status === 'ok' ? 'API Connected' : 'Connecting...'}
+          </span>
+          {health?.provider && (
+            <span className="text-[10px] font-mono text-indigo-300 truncate max-w-[95px]">
+              {health.provider}
+            </span>
+          )}
         </div>
-        <p className="leading-relaxed">
-          Orchestrator &rarr; 3 Specialists &rarr; 1 Critic &rarr; Research Report.
+        <p className="leading-relaxed text-[10.5px] text-slate-500 font-mono">
+          LangGraph &rarr; Hybrid RAG &rarr; Debate
         </p>
       </div>
     </div>

@@ -127,11 +127,11 @@ ${report.calibratedConclusion}
       <article className="bg-white border border-slate-200/90 rounded-2xl p-8 md:p-12 shadow-elevated space-y-8 font-sans">
         {/* Document Header */}
         <header className="space-y-4 pb-8 border-b border-slate-200">
-          <div className="flex items-center gap-2 text-xs font-mono text-blue-600 font-bold uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-xs font-mono text-indigo-600 font-bold uppercase tracking-wider">
             <Sparkles className="w-4 h-4" /> Verified Research Synthesis Paper
           </div>
 
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-900 tracking-tight leading-tight">
+          <h1 className="font-editorial-headline text-3xl sm:text-4xl md:text-[42px] font-semibold text-slate-950 leading-[1.15]">
             {report.title}
           </h1>
 
@@ -149,7 +149,7 @@ ${report.calibratedConclusion}
           <h2 className="text-sm font-mono uppercase tracking-wider text-slate-400 font-bold">
             01. Executive Summary
           </h2>
-          <div className="p-6 rounded-2xl bg-slate-50/70 border border-slate-200 text-slate-900 text-sm sm:text-base leading-relaxed font-normal">
+          <div className="p-6 rounded-2xl bg-gradient-to-br from-slate-50 to-indigo-50/40 border border-slate-200/90 text-slate-900 text-sm sm:text-base leading-relaxed font-normal">
             {report.executiveSummary}
           </div>
         </section>
