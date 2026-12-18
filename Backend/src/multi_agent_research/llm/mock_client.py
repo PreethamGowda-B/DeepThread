@@ -159,6 +159,27 @@ class MockLLMClient(LLMClient):
             elif "task_3" in prompt_text:
                 task_id = "task_3"
 
+            source_by_task = {
+                "task_1": SourceReference(
+                    title="Deep Learning Architectures for Automated Plant Pathology Benchmarks",
+                    url="https://doi.org/10.1016/j.compag.2024.108920",
+                    snippet="Evaluation across laboratory leaf datasets yields high diagnostic fidelity.",
+                    publication_date="2024-03-15",
+                ),
+                "task_2": SourceReference(
+                    title="Edge AI and Multispectral Drone Sensing in Active Farm Trials",
+                    url="https://doi.org/10.1038/s41598-024-51201-4",
+                    snippet="Lightweight MobileNetV4 and YOLOv10 models enable real-time edge inference.",
+                    publication_date="2024-07-22",
+                ),
+                "task_3": SourceReference(
+                    title="Dataset Bias and Cross-Domain Generalization in Agricultural Vision",
+                    url="https://doi.org/10.3389/fpls.2023.1189432",
+                    snippet="Laboratory background bias degrades field generalization by 18-25%.",
+                    publication_date="2023-11-10",
+                ),
+            }
+
             data = ResearchResult(
                 agent_id=f"research_agent_{task_id}",
                 task_id=task_id,
@@ -170,7 +191,7 @@ class MockLLMClient(LLMClient):
                 supporting_evidence=[
                     EvidenceItem(
                         claim=f"High classification performance reported across controlled public benchmarks for {task_id}.",
-                        source_url="https://doi.org/10.1016/j.compag.2024.108920",
+                        source_url=source_by_task[task_id].url,
                         confidence="high",
                         is_assumption=False,
                     ),
@@ -181,14 +202,7 @@ class MockLLMClient(LLMClient):
                         is_assumption=True,
                     ),
                 ],
-                sources=[
-                    SourceReference(
-                        title="Benchmark Study in Automated Pathology",
-                        url="https://doi.org/10.1016/j.compag.2024.108920",
-                        snippet="Evaluation across laboratory leaf datasets yields high diagnostic fidelity.",
-                        publication_date="2024-03-15",
-                    )
-                ],
+                sources=[source_by_task[task_id]],
                 limitations_and_uncertainties=[
                     "High sensitivity to varied natural ambient lighting and shadow occlusion.",
                     "Lack of standardized longitudinal field evaluation data.",
@@ -200,7 +214,12 @@ class MockLLMClient(LLMClient):
 
         # 3. Independent Analysis Report
         if schema == AnalysisReport:
-            is_agent_b = "agent b" in prompt_text or "perspective b" in prompt_text or "systemic" in prompt_text
+            system_content = next(
+                (m.get("content", "").lower() for m in messages if m.get("role") == "system"),
+                "",
+            )
+            target_text = system_content if system_content else prompt_text
+            is_agent_b = "agent b" in target_text or "perspective b" in target_text
 
             if not is_agent_b:
                 # Analysis Agent A: Technical & Methodological Rigor

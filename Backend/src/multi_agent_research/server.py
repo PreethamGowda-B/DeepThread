@@ -192,6 +192,8 @@ def convert_state_to_response(
     for res in research_results:
         for src in getattr(res, "sources", []):
             url = getattr(src, "url", "")
+            if url and url in evidence_by_url:
+                continue
             title = getattr(src, "title", "External Source")
             snippet = getattr(src, "snippet", "") or "No excerpt provided."
             ev_id = f"EVD-{String_pad(evidence_idx, 3)}"
@@ -399,11 +401,12 @@ def convert_state_to_response(
                 )
             )
         if report_b:
+            secondary_ev = evidence_items[3:6] if len(evidence_items) > 3 else evidence_items[1:3] or evidence_items[:3]
             key_findings_list.append(
                 KeyFindingItem(
                     heading="Operational Feasibility Assessment",
                     content=report_b.analysis_summary,
-                    evidenceIds=[ev.id for ev in evidence_items[3:6]],
+                    evidenceIds=[ev.id for ev in secondary_ev],
                 )
             )
         for idx, agreement in enumerate(final_rep.areas_of_agreement):
@@ -637,23 +640,9 @@ def create_app() -> FastAPI:
             use_mock_llm=config.use_mock_llm,
         )
 
-    @app.post("/api/research", response_model=ResearchRunResponse)
-    def create_research_run(req: ResearchRequest) -> ResearchRunResponse:
-        """Executes the full LangGraph multi-agent research pipeline on a user research question."""
-        logger.info("Received research request for question: '%s'", req.question)
-
-        # 1. Input Validation
-        q = req.question.strip()
-        if len(q) < 12:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Research question must be at least 12 characters long with specific context.",
-            )
-
-        # 2. Configure Execution
+    def _resolve_config(req: ResearchRequest) -> AppConfig:
         app_config = AppConfig.from_env()
         if req.use_mock is not None:
-            # Override mock setting if explicitly requested
             app_config = AppConfig(
                 groq_api_key=app_config.groq_api_key,
                 groq_base_url=app_config.groq_base_url,
@@ -687,44 +676,42 @@ def create_app() -> FastAPI:
                 reports_dir=app_config.reports_dir,
                 use_mock_llm=req.use_mock,
             )
+        app_config.validate_for_execution()
+        return app_config
 
-        # 3. Check configuration readiness
-        try:
-            app_config.validate_for_execution()
-        except ConfigurationError as ce:
-            logger.warning("Configuration validation failed: %s", ce)
-            # Fall back gracefully to mock LLM if credentials are not present rather than hard-failing
-            logger.info("Falling back to deterministic mock research workflow for this execution.")
-            app_config = AppConfig(
-                groq_api_key=None,
-                ollama_api_key=None,
-                qdrant_location=":memory:",
-                search_provider="mock",
-                reports_dir=app_config.reports_dir,
-                use_mock_llm=True,
+    @app.post("/api/research", response_model=ResearchRunResponse)
+    def create_research_run(req: ResearchRequest) -> ResearchRunResponse:
+        """Executes the full LangGraph multi-agent research pipeline on a user research question."""
+        logger.info("Received research request for question: '%s'", req.question)
+
+        # 1. Input Validation
+        q = req.question.strip()
+        if len(q) < 12:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Research question must be at least 12 characters long with specific context.",
             )
 
-        # 4. Execute Workflow
+        # 2. Configure & Validate Execution (never silently fall back to mock when USE_MOCK_LLM=false)
+        try:
+            app_config = _resolve_config(req)
+        except ConfigurationError as ce:
+            logger.error("Configuration validation failed: %s", ce)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Server Configuration Error: {str(ce)}",
+            )
+
+        # 3. Execute Workflow
         start_time = time.time()
         try:
             state = run_research(research_question=q, config=app_config)
         except (RateLimitError, AuthenticationError, LLMError) as upstream_err:
-            logger.warning("Upstream LLM issue encountered: %s", upstream_err)
-            if req.use_mock is False:
-                raise HTTPException(
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail=f"Live AI Provider Error: {str(upstream_err)}",
-                )
-            logger.info("Executing workflow with deterministic mock fallback so request succeeds.")
-            fallback_config = AppConfig(
-                groq_api_key=None,
-                ollama_api_key=None,
-                qdrant_location=":memory:",
-                search_provider="mock",
-                reports_dir=app_config.reports_dir,
-                use_mock_llm=True,
+            logger.error("Upstream LLM error (use_mock_llm=%s): %s", app_config.use_mock_llm, upstream_err)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Live AI Provider Error: {str(upstream_err)}",
             )
-            state = run_research(research_question=q, config=fallback_config)
         except Exception as e:
             logger.error("Error executing research workflow: %s", e, exc_info=True)
             raise HTTPException(
@@ -734,34 +721,20 @@ def create_app() -> FastAPI:
 
         elapsed_seconds = max(1, int(time.time() - start_time))
 
-        # 5. Check for Strict Orchestrator Refusal
+        # 4. Check for Strict Orchestrator Refusal
         if state.get("is_refused"):
             refusal_reason = state.get("refusal_reason", "Problem statement cannot be interpreted.")
-            if ("rate limit" in refusal_reason.lower() or "429" in refusal_reason) and req.use_mock is not False:
-                logger.info("Upstream rate limit caused refusal. Automatically fulfilling via deterministic mock workflow.")
-                fallback_config = AppConfig(
-                    groq_api_key=None,
-                    ollama_api_key=None,
-                    qdrant_location=":memory:",
-                    search_provider="mock",
-                    reports_dir=app_config.reports_dir,
-                    use_mock_llm=True,
-                )
-                state = run_research(research_question=q, config=fallback_config)
+            clarification = state.get(
+                "clarification_request",
+                "Please give me some more background information for that so I can properly investigate it.",
+            )
+            logger.warning("Orchestrator strictly refused question: %s", refusal_reason)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Investigation Refused by Orchestrator: {refusal_reason}. Instructions: {clarification}",
+            )
 
-            if state.get("is_refused"):
-                refusal_reason = state.get("refusal_reason", "Problem statement cannot be interpreted.")
-                clarification = state.get(
-                    "clarification_request",
-                    "Please give me some more background information for that so I can properly investigate it.",
-                )
-                logger.warning("Orchestrator strictly refused question: %s", refusal_reason)
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Investigation Refused by Orchestrator: {refusal_reason}. Instructions: {clarification}",
-                )
-
-        # 6. Convert state to frontend response
+        # 5. Convert state to frontend response
         response = convert_state_to_response(
             state,
             domain=req.target_domain or "Computer Science & AI",
@@ -784,52 +757,13 @@ def create_app() -> FastAPI:
                 detail="Research question must be at least 12 characters long with specific context.",
             )
 
-        app_config = AppConfig.from_env()
-        if req.use_mock is not None:
-            app_config = AppConfig(
-                groq_api_key=app_config.groq_api_key,
-                groq_base_url=app_config.groq_base_url,
-                groq_model=app_config.groq_model,
-                groq_timeout=app_config.groq_timeout,
-                groq_max_retries=app_config.groq_max_retries,
-                ollama_api_key=app_config.ollama_api_key,
-                ollama_base_url=app_config.ollama_base_url,
-                ollama_model=app_config.ollama_model,
-                ollama_embedding_model=app_config.ollama_embedding_model,
-                ollama_timeout=app_config.ollama_timeout,
-                ollama_max_retries=app_config.ollama_max_retries,
-                qdrant_location=app_config.qdrant_location,
-                qdrant_url=app_config.qdrant_url,
-                qdrant_api_key=app_config.qdrant_api_key,
-                qdrant_collection_prefix=app_config.qdrant_collection_prefix,
-                rag_chunk_size=app_config.rag_chunk_size,
-                rag_chunk_overlap=app_config.rag_chunk_overlap,
-                rag_semantic_top_k=app_config.rag_semantic_top_k,
-                rag_keyword_top_k=app_config.rag_keyword_top_k,
-                rag_fused_top_k=app_config.rag_fused_top_k,
-                rrf_k=app_config.rrf_k,
-                max_expanded_passages=app_config.max_expanded_passages,
-                max_context_size_tokens=app_config.max_context_size_tokens,
-                max_debate_rounds=app_config.max_debate_rounds,
-                max_additional_retrieval_per_round=app_config.max_additional_retrieval_per_round,
-                search_provider=app_config.search_provider,
-                tavily_api_key=app_config.tavily_api_key,
-                max_research_tasks=app_config.max_research_tasks,
-                max_search_results_per_task=app_config.max_search_results_per_task,
-                reports_dir=app_config.reports_dir,
-                use_mock_llm=req.use_mock,
-            )
-
         try:
-            app_config.validate_for_execution()
-        except ConfigurationError:
-            app_config = AppConfig(
-                groq_api_key=None,
-                ollama_api_key=None,
-                qdrant_location=":memory:",
-                search_provider="mock",
-                reports_dir=app_config.reports_dir,
-                use_mock_llm=True,
+            app_config = _resolve_config(req)
+        except ConfigurationError as ce:
+            logger.error("Streaming configuration validation failed: %s", ce)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Server Configuration Error: {str(ce)}",
             )
 
         def event_generator():
@@ -842,22 +776,9 @@ def create_app() -> FastAPI:
                     elif event_type == "complete":
                         final_state = payload
             except (RateLimitError, AuthenticationError, LLMError) as upstream_err:
-                if req.use_mock is False:
-                    yield _sse_event("error", {"detail": f"Live AI Provider Error: {str(upstream_err)}"})
-                    return
-                fallback_config = AppConfig(
-                    groq_api_key=None,
-                    ollama_api_key=None,
-                    qdrant_location=":memory:",
-                    search_provider="mock",
-                    reports_dir=app_config.reports_dir,
-                    use_mock_llm=True,
-                )
-                for event_type, payload in stream_research(research_question=q, config=fallback_config):
-                    if event_type == "progress":
-                        yield _sse_event("progress", payload)
-                    elif event_type == "complete":
-                        final_state = payload
+                logger.error("Streaming upstream LLM error (use_mock_llm=%s): %s", app_config.use_mock_llm, upstream_err)
+                yield _sse_event("error", {"detail": f"Live AI Provider Error: {str(upstream_err)}"})
+                return
             except Exception as e:
                 logger.error("Error streaming research workflow: %s", e, exc_info=True)
                 yield _sse_event("error", {"detail": f"Multi-agent research workflow failed: {str(e)}"})

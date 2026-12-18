@@ -186,14 +186,16 @@ ${report.calibratedConclusion}
                 <p className="text-xs text-slate-700 leading-relaxed font-normal">
                   {kf.content}
                 </p>
-                <div className="flex items-center gap-2 pt-1 font-mono text-[11px] text-slate-400">
-                  <span>Grounding Citations:</span>
-                  {kf.evidenceIds.map((id) => (
-                    <span key={id} className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-bold border border-blue-200/60">
-                      {id}
-                    </span>
-                  ))}
-                </div>
+                {kf.evidenceIds && kf.evidenceIds.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-[11px] text-slate-400">
+                    <span>Grounding Citations:</span>
+                    {kf.evidenceIds.map((id) => (
+                      <span key={id} className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold border border-indigo-200/60">
+                        {id}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>

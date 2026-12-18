@@ -78,3 +78,42 @@ def test_research_stream_endpoint_mock():
     assert "event: progress" in body
     assert "event: complete" in body
     assert '"status": "completed"' in body
+
+
+def test_no_silent_mock_fallback_when_use_mock_false(monkeypatch):
+    monkeypatch.setenv("USE_MOCK_LLM", "false")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("GROK_API_KEY", raising=False)
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+
+    response = client.post(
+        "/api/research",
+        json={
+            "question": "How does hybrid BM25 and vector search improve multi-agent RAG accuracy?",
+            "target_domain": "Computer Science & AI",
+        },
+    )
+    assert response.status_code == 503
+    assert "Server Configuration Error" in response.json()["detail"]
+
+
+def test_distinct_analysis_and_reference_titles():
+    response = client.post(
+        "/api/research",
+        json={
+            "question": "How can artificial intelligence improve crop disease detection?",
+            "target_domain": "Agricultural AI",
+            "use_mock": True,
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    findings = data["finalReport"]["keyFindings"]
+    tech = next(f for f in findings if "Technical" in f["heading"])
+    ops = next(f for f in findings if "Operational" in f["heading"])
+    assert tech["content"] != ops["content"]
+    assert len(ops["evidenceIds"]) > 0
+
+    refs = data["finalReport"]["references"]
+    titles = [r["citation"] for r in refs]
+    assert len(titles) == len(set(titles))
