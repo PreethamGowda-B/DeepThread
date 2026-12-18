@@ -1,8 +1,18 @@
-# DeepThread — Multi-Agent Research System with Debate-Focused Hybrid RAG
+# DeepThread — Multi-Agent Research Platform with Debate-Focused Hybrid RAG
 
-**Live App:** [multithreadai.vercel.app](https://multithreadai.vercel.app) · **Backend API:** [deepthread.onrender.com/docs](https://deepthread.onrender.com/docs)
+[![Live App](https://img.shields.io/badge/Live_App-multithreadai.vercel.app-4f46e5?style=flat-square)](https://multithreadai.vercel.app)
+[![Backend API](https://img.shields.io/badge/API_Docs-deepthread.onrender.com-0d9488?style=flat-square)](https://deepthread.onrender.com/docs)
+[![CI](https://github.com/PreethamGowda-B/DeepThread/actions/workflows/ci.yml/badge.svg)](https://github.com/PreethamGowda-B/DeepThread/actions/workflows/ci.yml)
 
-**DeepThread** is a full-stack autonomous research platform that decomposes complex questions into parallel specialist investigations, indexes findings into a **Hybrid RAG** store (Qdrant semantic vectors + BM25 lexical search fused via Reciprocal Rank Fusion), runs a **multi-round adversarial debate** to challenge unsupported claims, and streams live execution progress to an interactive Next.js + Three.js control room.
+**DeepThread** is a production-deployed, full-stack autonomous AI research platform. It decomposes complex questions into parallel specialist investigations via **LangGraph**, indexes findings into an isolated **Hybrid RAG** store (**Qdrant** semantic vectors + **BM25** lexical search fused with Reciprocal Rank Fusion), runs a **multi-round adversarial debate** to challenge unsupported claims, and streams real-time stage progress over **Server-Sent Events (SSE)** into an **Obsidian & Indigo** Next.js + Three.js research studio.
+
+---
+
+## Live Deployment
+
+- **Frontend (Vercel):** [https://multithreadai.vercel.app](https://multithreadai.vercel.app)
+- **Backend API & Swagger Docs (Render):** [https://deepthread.onrender.com/docs](https://deepthread.onrender.com/docs)
+- **Health Check:** [https://deepthread.onrender.com/health](https://deepthread.onrender.com/health)
 
 ---
 
@@ -10,8 +20,8 @@
 
 ```mermaid
 flowchart TD
-    U[User Query] --> O[Orchestrator: Problem Decomposition & Refusal Guard]
-    O -->|Refused| R[Refusal Handler]
+    U[User Research Prompt] --> O[Orchestrator: Problem Decomposition & Refusal Guard]
+    O -->|Out of Scope| R[Refusal Handler]
     O -->|Fan-out via LangGraph Send| S1[Research Specialist 1]
     O -->|Fan-out via LangGraph Send| S2[Research Specialist 2]
     O -->|Fan-out via LangGraph Send| S3[Research Specialist 3]
@@ -34,12 +44,12 @@ flowchart TD
 
 ## Key Engineering Highlights
 
-- **LangGraph Multi-Agent DAG**: Dynamic `Send()` fan-out/fan-in for parallel web research, dual independent analysts (`AnalysisAgentA` & `AnalysisAgentB`), and conditional adversarial debate loops.
-- **Debate-Focused Hybrid RAG**: Combines dense vector retrieval (`qdrant-client`) with lexical search (`rank-bm25`) and Reciprocal Rank Fusion (RRF) over synthesized report sections to ground every debate claim in verifiable passages.
-- **Real-Time SSE Streaming (`POST /api/research/stream`)**: Streams LangGraph node-level updates (`planning`, `parallel_research`, `analysis`, `synthesis`, `rag_indexing`, `debate`, `final_review`) to the frontend with automatic fallback to synchronous `POST /api/research`.
-- **Interactive 3D Control Room**: Built with Next.js 14 (App Router), TypeScript, Tailwind CSS, Framer Motion, and Three.js / React Three Fiber (`/control-room`, `/debate`, `/evidence`, `/analysis`, `/report`, `/history`).
-- **Deterministic Offline Mock Mode (`USE_MOCK_LLM=true`)**: Enables full-pipeline CI testing and zero-cost local demos without external API keys.
-- **Production Containerization & CI**: Multi-stage Dockerfiles, `docker-compose.yml` with backend healthchecks, and GitHub Actions CI (`.github/workflows/ci.yml`).
+- **LangGraph Multi-Agent Orchestration**: Dynamic `Send()` fan-out/fan-in for parallel web research, dual independent analysts (`AnalysisAgentA` & `AnalysisAgentB`), and conditional adversarial debate loops.
+- **Debate-Focused Hybrid RAG**: Combines dense vector retrieval (`qdrant-client`) with lexical search (`rank-bm25`), Reciprocal Rank Fusion (RRF), and contextual passage expansion so every debate claim is grounded in verifiable evidence.
+- **Real-Time SSE Streaming (`POST /api/research/stream`)**: Streams LangGraph node-level updates (`planning`, `parallel_research`, `analysis`, `synthesis`, `rag_indexing`, `rag_retrieval`, `debate`, `final_review`) to the frontend with automatic fallback to synchronous `POST /api/research`.
+- **Executive Obsidian & Indigo Research Studio**: Built with Next.js 14 (App Router), TypeScript, Tailwind CSS, `next/font` (`Inter`, `Newsreader`, `JetBrains Mono`), Framer Motion, and Three.js / React Three Fiber (`/control-room`, `/debate`, `/evidence`, `/analysis`, `/report`, `/history`) with live backend health telemetry.
+- **Deterministic Offline Mock Mode (`USE_MOCK_LLM=true`)**: Enables full-pipeline CI testing and zero-cost offline demos without external API keys.
+- **Containerization & Automated CI**: Multi-stage Dockerfiles, `docker-compose.yml` with healthchecks, and GitHub Actions CI (`.github/workflows/ci.yml`).
 
 ---
 
@@ -55,17 +65,17 @@ flowchart TD
 │   │   ├── rag/             # Markdown parser, chunker, Qdrant, BM25, RRF, context expander
 │   │   ├── search/          # DuckDuckGo, Tavily, and Mock search providers
 │   │   └── server.py        # FastAPI REST & SSE server
-│   ├── tests/               # Pytest unit & API integration suite
+│   ├── tests/               # Pytest unit & API integration suite (41 tests)
 │   ├── Dockerfile
 │   ├── pyproject.toml
 │   └── requirements.txt
 ├── Frontend/                # Next.js 14 + TypeScript + Three.js frontend
 │   ├── src/
-│   │   ├── app/             # App Router pages (/new, /control-room, /debate, /evidence, etc.)
-│   │   ├── components/      # 3D ResearchGraph3D, PipelineVisualizer, AgentInspectorModal
+│   │   ├── app/             # App Router pages (/, /new, /control-room, /debate, /evidence, /analysis, /report, /history)
+│   │   ├── components/      # 3D ResearchGraph3D, PipelineVisualizer, Obsidian Sidebar & Header
 │   │   ├── context/         # ResearchContext with SSE progress & localStorage persistence
 │   │   └── services/        # Typed API client with SSE streaming + fallback
-│   ├── test/                # Vitest unit tests
+│   ├── test/                # Vitest unit tests (4 tests)
 │   └── Dockerfile
 ├── .github/workflows/ci.yml # Automated CI for Backend & Frontend
 └── docker-compose.yml       # Full-stack containerized deployment
@@ -89,11 +99,11 @@ flowchart TD
 
 ## Quickstart
 
-### Option 1: Docker Compose (Recommended for Production)
+### Option 1: Docker Compose
 
 ```powershell
 Copy-Item Backend\.env.example Backend\.env
-# Add GROQ_API_KEY (or set USE_MOCK_LLM=true for offline demo)
+# Configure GROQ_API_KEY (or set USE_MOCK_LLM=true for offline demo)
 docker compose up --build
 ```
 
@@ -126,11 +136,11 @@ npm run dev
 ## Automated Verification
 
 ```powershell
-# Backend (Pytest)
+# Backend (41 Pytest unit & API integration tests)
 cd Backend
-.\.venv\Scripts\python.exe -m pytest tests
+pytest tests
 
-# Frontend (Typecheck, Lint, Unit Tests, Production Build)
+# Frontend (TypeScript, ESLint, 4 Vitest tests, Next.js Production Build)
 cd Frontend
 npm run typecheck
 npm run lint
