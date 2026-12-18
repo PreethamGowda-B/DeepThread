@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "multi-agent-research"
+version = "0.2.0"
+description = "Multi-Agent Research System with Debate-Focused Hybrid RAG using LangGraph and Ollama Cloud"
+authors = [{ name = "Multi-Agent Research Team" }]
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "langgraph>=1.2.0",
+    "langchain-core>=1.0.0",
+    "pydantic>=2.0.0",
+    "httpx>=0.27.0",
+    "python-dotenv>=1.0.0",
+    "ddgs>=9.16.0",
+    "rich>=13.0.0",
+    "qdrant-client>=1.12.0",
+    "rank-bm25>=0.2.2",
+    "numpy>=1.24.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+multi-agent-research = "multi_agent_research.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
